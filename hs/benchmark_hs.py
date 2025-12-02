@@ -1,3 +1,84 @@
+"""
+benchmark_hs.py — Benchmark Completo com Varredura de Parâmetros
+
+**Propósito:**
+  Executa um benchmark completo do Harmony Search em pendigits.tra variando parâmetros.
+  Gera resultados, gráficos e tabelas prontos para incluir no relatório.
+  Permite análise de desempenho vs configuração e comparação com KMeans.
+
+**Pipeline do benchmark:**
+
+  1. **Carregamento de dados**
+     - Lê pendigits.tra: 7494 amostras, 16 features, 10 classes
+     - Normaliza para [0,1] (divide por 100)
+
+  2. **Baseline KMeans (sklearn)**
+     - Executa KMeans++ com 10 inicializações
+     - Mede: WCSS (inertia), ARI (vs labels verdadeiros), tempo
+
+  3. **Grid de configurações HS**
+     - Varre: hms ∈ {15, 30}
+     - Varre: par ∈ {0.2, 0.4}
+     - Varre: bw ∈ {0.02}
+     - Varre: hmcr=0.95 (fixo)
+     - Varre: max_iter=100 (fixo)
+     - Total: 4 configurações
+
+  4. **Execução HS por configuração**
+     Para cada configuração:
+       - Cria instância HarmonySearchClustering
+       - Executa fit() com init='kmeans++'
+       - Mede: WCSS, ARI, tempo de execução
+       - Se WCSS < melhor anterior: atualiza "melhor"
+
+  5. **Geração de saídas**
+     - CSV com resultados por configuração (hs_benchmark_results.csv)
+     - JSON com melhor resultado incluindo centroides (hs_benchmark_best.json)
+     - JSON com baseline KMeans (baseline_kmeans.json)
+     - CSV resumido para relatório (summary_for_report.csv)
+     - Plots: WCSS vs configs, ARI vs configs
+
+**Estrutura de saída (relatorio_hs/report_data/):**
+  
+  ├── hs_benchmark_results.csv         # Tabela: hms, par, bw, hmcr, max_iter, wcss, ari, time_s
+  ├── hs_benchmark_best.json           # Melhor: centroides (JSON), wcss, ari, cfg
+  ├── baseline_kmeans.json             # Baseline: wcss, ari, time_s
+  ├── summary_for_report.csv           # Resumo 1-linha: kmeans vs hs_best
+  └── plots/
+      ├── wcss_vs_configs.png          # Linha plot: WCSS vs config index
+      └── ari_vs_configs.png           # Bar plot: ARI vs config index
+
+**Como usar os resultados:**
+  - CSV e JSON prontos para análise em pandas/jupyter
+  - PNGs prontos para incluir em figuras LaTeX
+  - summary_for_report.csv copiável direto para tabela em LaTeX
+
+**Como customizar:**
+  - Editar linhas ~50-58 (def de grid) para varrer outros parâmetros
+  - Aumentar max_iter de cada execução para mais qualidade
+  - Adicionar mais configurations ao grid (vai aumentar tempo total)
+
+**Como rodar:**
+  ```bash
+  cd /home/adriel/Documents/Faculdade/2025.2/PAA/Trabalho
+  .venv/bin/python hs/benchmark_hs.py
+  ```
+
+**Tempo esperado:**
+  ~1-2 minutos (4 configurações x 200s cada, mais KMeans baseline + plots)
+
+**Exemplo de grid expandido (para busca maior):**
+  ```python
+  for hms in [10, 20, 30, 40]:
+      for hmcr in [0.80, 0.90, 0.95]:
+          for par in [0.1, 0.2, 0.3, 0.4, 0.5]:
+              for bw in [0.01, 0.02, 0.05]:
+                  for max_iter in [100, 200, 500]:
+                      # isso daria 4*3*5*3*3 = 540 configurações
+                      # tempo: várias horas
+  ```
+"""
+
 import os
 import time
 import json
@@ -22,6 +103,16 @@ os.makedirs(PLOTS_DIR, exist_ok=True)
 
 
 def load_pendigits(path):
+    """
+    Carrega dataset pendigits.
+    
+    Parâmetros:
+        path (str): caminho ao arquivo
+    
+    Retorna:
+        X (ndarray, shape (7494, 16)): features brutos (0-100)
+        y (ndarray, shape (7494,)): rótulos verdadeiros (0-9)
+    """
     data = np.loadtxt(path, delimiter=',')
     X = data[:, :-1]
     y = data[:, -1].astype(int)
@@ -29,6 +120,7 @@ def load_pendigits(path):
 
 
 def wcss_from_centroids(centroids, X):
+    """Calcula WCSS para fins de verificação (redundante com HS._wcss, uso interno)."""
     diff = X[:, None, :] - centroids[None, :, :]
     dist2 = np.sum(diff * diff, axis=2)
     return float(np.sum(np.min(dist2, axis=1)))
