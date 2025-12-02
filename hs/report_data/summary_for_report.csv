@@ -1,0 +1,2 @@
+kmeans_wcss,kmeans_ari,kmeans_time_s,hs_best_wcss,hs_best_ari,hs_best_cfg
+3451.946075786427,0.5888704621833302,0.07500648498535156,3416.295320002558,0.5351722788901725,"{'hms': 15, 'hmcr': 0.95, 'par': 0.4, 'bw': 0.02, 'max_iter': 100}"
